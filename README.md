@@ -73,7 +73,21 @@ engineering_agent_toolkit/
 │   ├── molecules_dataset.sdf      # 多分子結構資料檔 (含 PubChem CID 與分子量)
 │   └── molecular_properties.json  # 物理化學描述符與 Lipinski 五規則口服藥效評估
 │
-└── engineering_tools_learning_curve_matrix.png # 22×13 吋出版級寬螢幕矩陣圖
+├── 06_digital_asic_dft_apr/       # [A級] 數位晶片前端與後端 (DFT & APR)
+│   ├── dft_scan_chain.v           # 掃描鏈插入 (Scan Mux Flop, IEEE 1149.1)
+│   ├── mbist_controller.v         # 記憶體內建自我測試 (March C- 演算法 FSM)
+│   ├── constraints.sdc            # Synopsys 時序約束 (500MHz Core / 50MHz Test)
+│   ├── apr_openroad_flow.tcl      # OpenROAD / Innovus 自動佈局繞線 Tcl 腳本
+│   ├── generate_eda_flow.py       # 晶片自動化驗證與 PPA / 覆蓋率分析器
+│   └── eda_flow_report.json       # 99.4% 故障覆蓋率與時序報告
+│
+├── 07_kicad_pcb_automation/       # [S級] 電路板設計自動化與 GPU 電源模組
+│   ├── gpu_power_breakout.kicad_pcb # KiCad 8.0 原始 S-Expression 檔 (12V 8-Pin 高電流分流板)
+│   ├── kicad_board_generator.py   # Python pcbnew 自動化腳本與線寬溫升計算
+│   └── pcb_spec.json              # 4層2oz銅箔疊層、IPC-2152 溫升與多 GPU 伺服器可行性分析
+│
+├── engineering_tools_learning_curve_matrix.png # 22×13 吋 18 大工具評估圖
+└── eda_biochem_gpu_server_decision_matrix.png  # 22×13 吋 生醫/EDA/GPU伺服器決策圖
 ```
 
 ---
@@ -108,6 +122,18 @@ python3 04_hardware_eda/filter_circuit_netlist.py
 ```bash
 python3 05_cheminformatics/molecule_builder.py
 # 輸出 .mol, .sdf, .smi，可用 PyMOL、Avogadro 或 ChemDraw 開啟
+```
+
+### 6. 數位晶片 DFT 與 APR 驗證
+```bash
+python3 06_digital_asic_dft_apr/generate_eda_flow.py
+# 檢視 eda_flow_report.json，分析 March C- MBIST 與 OpenROAD 佈線流程
+```
+
+### 7. KiCad PCB 規格與線寬計算
+```bash
+python3 07_kicad_pcb_automation/kicad_board_generator.py
+# 檢視 pcb_spec.json，並用 KiCad 8.0 開啟 gpu_power_breakout.kicad_pcb
 ```
 
 ---
