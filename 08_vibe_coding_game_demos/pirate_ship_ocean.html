@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>Vibe Coding Demo: Low-Poly Pirate Ship & Physics Ocean</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #0a192f; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #canvas-container { width: 100vw; height: 100vh; position: absolute; }
+    #hud {
+      position: absolute; top: 20px; left: 20px;
+      background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px; padding: 16px 20px; color: #f8fafc;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5); pointer-events: none;
+      min-width: 280px;
+    }
+    .hud-title { font-size: 16px; font-weight: bold; color: #38bdf8; margin-bottom: 6px; }
+    .hud-stat { font-size: 13px; color: #94a3b8; line-height: 1.6; }
+    .hud-badge { display: inline-block; background: #0284c7; color: white; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+    #instructions {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 30px; padding: 10px 24px; color: #e2e8f0; font-size: 13px;
+      pointer-events: none; box-shadow: 0 4px 20px rgba(0,0,0,0.4); text-align: center;
+    }
+    .key { background: #334155; padding: 2px 6px; border-radius: 4px; font-weight: bold; color: #38bdf8; border: 1px solid #475569; }
+  </style>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="hud">
+    <div class="hud-title">🏴‍☠️ Vibe Coding: 3D 海盜船海浪模擬</div>
+    <div class="hud-stat">渲染架構: <span class="hud-badge">Three.js + Gerstner Wave</span></div>
+    <div class="hud-stat">航行航速: <span id="stat-speed" style="color:#4ade80; font-weight:bold;">0.00</span> 節 (knots)</div>
+    <div class="hud-stat">海浪波高: <span id="stat-wave" style="color:#38bdf8; font-weight:bold;">0.00</span> m</div>
+    <div class="hud-stat">已發射砲彈: <span id="stat-balls" style="color:#f59e0b; font-weight:bold;">0</span> 枚</div>
+  </div>
+  <div id="instructions">
+    <span class="key">W</span> / <span class="key">S</span> 加速/倒退 &nbsp;|&nbsp; 
+    <span class="key">A</span> / <span class="key">D</span> 舵角轉向 &nbsp;|&nbsp; 
+    <span class="key">空白鍵 Space</span> 舷側火砲齊射 &nbsp;|&nbsp; 
+    滑鼠左鍵 旋轉視角
+  </div>
+
+  <script>
+    // 1. Scene & Renderer Setup
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a192f);
+    scene.fog = new THREE.FogExp2(0x0a192f, 0.012);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 18, 32);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.minDistance = 10;
+    controls.maxDistance = 80;
+
+    // 2. Lighting
+    const ambientLight = new THREE.AmbientLight(0x38bdf8, 0.5);
+    scene.add(ambientLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.8);
+    sunLight.position.set(40, 60, 30);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // 3. Gerstner Waves Ocean Math
+    const oceanSize = 250;
+    const oceanSegments = 100;
+    const oceanGeo = new THREE.PlaneGeometry(oceanSize, oceanSize, oceanSegments, oceanSegments);
+    oceanGeo.rotateX(-Math.PI / 2);
+
+    const oceanMat = new THREE.MeshStandardMaterial({
+      color: 0x006994,
+      roughness: 0.2,
+      metalness: 0.1,
+      flatShading: true,
+      transparent: true,
+      opacity: 0.92
+    });
+    const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+    oceanMesh.receiveShadow = true;
+    scene.add(oceanMesh);
+
+    const posAttr = oceanGeo.attributes.position;
+    const initialY = [];
+    for (let i = 0; i < posAttr.count; i++) initialY.push(posAttr.getY(i));
+
+    function getWaveHeight(x, z, t) {
+      const w1 = Math.sin(x * 0.05 + t * 1.5) * Math.cos(z * 0.05 + t * 1.2) * 1.6;
+      const w2 = Math.sin(x * 0.12 - t * 2.2 + z * 0.08) * 0.7;
+      const w3 = Math.cos(x * 0.03 + z * 0.04 - t * 0.9) * 1.1;
+      return w1 + w2 + w3;
+    }
+
+    // 4. Procedural Low-Poly Pirate Ship
+    const ship = new THREE.Group();
+
+    // Hull (Wood)
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0x5c2c16, roughness: 0.6, flatShading: true });
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0xc2a649, roughness: 0.7, flatShading: true });
+    const sailMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4, side: THREE.DoubleSide });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.3 });
+
+    // Lower Hull
+    const hullGeo = new THREE.BoxGeometry(4.2, 2.2, 11);
+    const hullMesh = new THREE.Mesh(hullGeo, hullMat);
+    hullMesh.position.y = 1.0;
+    hullMesh.castShadow = true;
+    hullMesh.receiveShadow = true;
+    ship.add(hullMesh);
+
+    // Bow (Front Point)
+    const bowGeo = new THREE.ConeGeometry(2.3, 4.0, 4);
+    bowGeo.rotateZ(Math.PI);
+    bowGeo.rotateX(Math.PI / 2);
+    const bowMesh = new THREE.Mesh(bowGeo, hullMat);
+    bowMesh.position.set(0, 1.2, -6.8);
+    bowMesh.scale.set(0.9, 0.6, 1.0);
+    bowMesh.castShadow = true;
+    ship.add(bowMesh);
+
+    // Stern Castle (Rear Elevated Deck)
+    const sternGeo = new THREE.BoxGeometry(4.4, 2.0, 3.5);
+    const sternMesh = new THREE.Mesh(sternGeo, hullMat);
+    sternMesh.position.set(0, 2.8, 3.6);
+    sternMesh.castShadow = true;
+    ship.add(sternMesh);
+
+    // Main Masts & Sails
+    function createMast(x, z, h) {
+      const mastGeo = new THREE.CylinderGeometry(0.18, 0.22, h, 6);
+      const mastMesh = new THREE.Mesh(mastGeo, darkMat);
+      mastMesh.position.set(x, h / 2 + 1.8, z);
+      mastMesh.castShadow = true;
+      ship.add(mastMesh);
+
+      // Yard arms & Sails
+      const sailGeo = new THREE.PlaneGeometry(3.6, 2.2, 3, 3);
+      // Curve the sail
+      const sPos = sailGeo.attributes.position;
+      for (let i = 0; i < sPos.count; i++) {
+        const y = sPos.getY(i);
+        sPos.setZ(i, -Math.sin((y + 1.1) / 2.2 * Math.PI) * 0.5);
+      }
+      sailGeo.computeVertexNormals();
+
+      const sail1 = new THREE.Mesh(sailGeo, sailMat);
+      sail1.position.set(x, h * 0.45 + 1.8, z + 0.1);
+      sail1.castShadow = true;
+      ship.add(sail1);
+
+      const sail2 = new THREE.Mesh(sailGeo, sailMat);
+      sail2.position.set(x, h * 0.75 + 1.8, z + 0.1);
+      sail2.scale.set(0.8, 0.8, 0.8);
+      sail2.castShadow = true;
+      ship.add(sail2);
+    }
+    createMast(0, -1.8, 9.5); // Main Mast
+    createMast(0, 2.2, 7.5);  // Mizzen Mast
+
+    // Pirate Flag (Jolly Roger)
+    const flagGeo = new THREE.PlaneGeometry(1.6, 1.0);
+    const flagMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide });
+    const flagMesh = new THREE.Mesh(flagGeo, flagMat);
+    flagMesh.position.set(0, 11.2, -1.0);
+    flagMesh.rotation.y = Math.PI / 2;
+    ship.add(flagMesh);
+
+    // Cannons on Port & Starboard
+    const cannons = [];
+    for (let i = -1; i <= 1; i++) {
+      const canGeo = new THREE.CylinderGeometry(0.15, 0.22, 1.0, 6);
+      canGeo.rotateZ(Math.PI / 2);
+      
+      const canL = new THREE.Mesh(canGeo, darkMat);
+      canL.position.set(-2.2, 2.0, i * 2.5);
+      ship.add(canL);
+      cannons.push({ obj: canL, dir: new THREE.Vector3(-1, 0.2, 0) });
+
+      const canR = new THREE.Mesh(canGeo, darkMat);
+      canR.position.set(2.2, 2.0, i * 2.5);
+      ship.add(canR);
+      cannons.push({ obj: canR, dir: new THREE.Vector3(1, 0.2, 0) });
+    }
+
+    scene.add(ship);
+
+    // 5. Physics Simulation & Cannonball Particle System
+    const cannonballs = [];
+    let totalFired = 0;
+
+    function fireCannons() {
+      cannons.forEach(c => {
+        const ballGeo = new THREE.SphereGeometry(0.22, 8, 8);
+        const ballMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.9, roughness: 0.2 });
+        const ball = new THREE.Mesh(ballGeo, ballMat);
+
+        const worldPos = new THREE.Vector3();
+        c.obj.getWorldPosition(worldPos);
+        ball.position.copy(worldPos);
+
+        const worldDir = c.dir.clone().applyQuaternion(ship.quaternion).normalize();
+        const vel = worldDir.multiplyScalar(24.0 + (Math.random() - 0.5) * 4);
+        vel.y += 3.5; // slight upward angle
+
+        scene.add(ball);
+        cannonballs.push({ mesh: ball, velocity: vel, life: 3.5 });
+      });
+      totalFired += cannons.length;
+      document.getElementById('stat-balls').innerText = totalFired;
+    }
+
+    // 6. Player Control State
+    const keys = { w: false, s: false, a: false, d: false };
+    window.addEventListener('keydown', e => {
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.w = true;
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.s = true;
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.a = true;
+      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.d = true;
+      if (e.code === 'Space') { fireCannons(); e.preventDefault(); }
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.w = false;
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.s = false;
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.a = false;
+      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.d = false;
+    });
+
+    let forwardSpeed = 0.0;
+    let turnSpeed = 0.0;
+
+    // 7. Main Animation Loop (60 FPS)
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const time = clock.getElapsedTime();
+
+      // Update Ocean Wave Vertices
+      for (let i = 0; i < posAttr.count; i++) {
+        const x = posAttr.getX(i);
+        const z = posAttr.getZ(i);
+        const y = getWaveHeight(x, z, time);
+        posAttr.setY(i, y);
+      }
+      posAttr.needsUpdate = true;
+      oceanGeo.computeVertexNormals();
+
+      // Controls Acceleration
+      if (keys.w) forwardSpeed = Math.min(forwardSpeed + delta * 5.0, 14.0);
+      else if (keys.s) forwardSpeed = Math.max(forwardSpeed - delta * 4.0, -4.0);
+      else forwardSpeed *= 0.985; // Drag
+
+      if (keys.a) turnSpeed = Math.min(turnSpeed + delta * 1.8, 1.2);
+      else if (keys.d) turnSpeed = Math.max(turnSpeed - delta * 1.8, -1.2);
+      else turnSpeed *= 0.92;
+
+      // Update Ship Heading
+      ship.rotation.y += turnSpeed * delta * (Math.abs(forwardSpeed) > 0.5 ? 1.0 : 0.4);
+
+      // Move Ship along its forward direction
+      const forwardVec = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), ship.rotation.y);
+      ship.position.addScaledVector(forwardVec, forwardSpeed * delta);
+
+      // Buoyancy Physics Calculation
+      // Sample 4 wave points under hull (front, back, left, right)
+      const px = ship.position.x;
+      const pz = ship.position.z;
+      const waveCenter = getWaveHeight(px, pz, time);
+      const waveFront  = getWaveHeight(px + forwardVec.x * 4, pz + forwardVec.z * 4, time);
+      const waveBack   = getWaveHeight(px - forwardVec.x * 4, pz - forwardVec.z * 4, time);
+      
+      const rightVec = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), ship.rotation.y);
+      const waveRight = getWaveHeight(px + rightVec.x * 2, pz + rightVec.z * 2, time);
+      const waveLeft  = getWaveHeight(px - rightVec.x * 2, pz - rightVec.z * 2, time);
+
+      // Target position and pitch/roll
+      const targetY = waveCenter + 0.4;
+      ship.position.y += (targetY - ship.position.y) * 0.12;
+
+      const targetPitch = (waveBack - waveFront) * 0.12;
+      const targetRoll  = (waveLeft - waveRight) * 0.18 + (turnSpeed * -0.15); // Add centrifugal roll
+
+      ship.rotation.x += (targetPitch - ship.rotation.x) * 0.1;
+      ship.rotation.z += (targetRoll - ship.rotation.z) * 0.1;
+
+      // Camera Smooth Follow
+      const camOffset = new THREE.Vector3(0, 14, 26).applyAxisAngle(new THREE.Vector3(0, 1, 0), ship.rotation.y);
+      controls.target.copy(ship.position);
+      camera.position.lerp(ship.position.clone().add(camOffset), 0.05);
+      controls.update();
+
+      // Update Cannonballs Physics
+      for (let i = cannonballs.length - 1; i >= 0; i--) {
+        const b = cannonballs[i];
+        b.velocity.y -= 9.8 * delta * 1.8; // Gravity
+        b.mesh.position.addScaledVector(b.velocity, delta);
+        b.life -= delta;
+
+        // Water Splash Check
+        const wH = getWaveHeight(b.mesh.position.x, b.mesh.position.z, time);
+        if (b.mesh.position.y < wH || b.life <= 0) {
+          scene.remove(b.mesh);
+          cannonballs.splice(i, 1);
+        }
+      }
+
+      // Update HUD
+      document.getElementById('stat-speed').innerText = Math.abs(forwardSpeed * 1.94).toFixed(1);
+      document.getElementById('stat-wave').innerText = (waveCenter).toFixed(2);
+    }
+
+    animate();
+
+    // Window Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
