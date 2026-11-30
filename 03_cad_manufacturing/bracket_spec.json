@@ -1,0 +1,33 @@
+{
+  "part_name": "Industrial_Mounting_Bracket_60x40x15",
+  "standard": "ISO 10303-21 AP214",
+  "nominal_dimensions_mm": {
+    "length": 60.0,
+    "width": 40.0,
+    "height": 15.0,
+    "hole_diameter": 9.0,
+    "hole_center_distance": 36.0,
+    "corner_fillet_radius": 5.0,
+    "counterbore_diameter": 15.0,
+    "counterbore_depth": 4.0
+  },
+  "topology": {
+    "solid_faces": 16,
+    "solid_edges": 36,
+    "volume_mm3": 31960.02,
+    "surface_area_mm2": 8523.67
+  },
+  "material_properties": {
+    "material": "Aluminum 6061-T6",
+    "density_g_cm3": 2.7,
+    "estimated_mass_grams": 86.29
+  },
+  "bounding_box_mm": {
+    "x_min": -30.0,
+    "x_max": 30.0,
+    "y_min": -20.0,
+    "y_max": 20.0,
+    "z_min": 0.0,
+    "z_max": 15.0
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "agent_name": "Playwright_Headless_Ingestion_Worker",
+  "browser": "chromium",
+  "launch_options": {
+    "headless": true,
+    "args": [
+      "--disable-gpu",
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-blink-features=AutomationControlled"
+    ]
+  },
+  "context_options": {
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "locale": "zh-TW,en-US;q=0.9",
+    "timezone_id": "Asia/Taipei",
+    "ignore_https_errors": true
+  },
+  "navigation_timeout_ms": 30000,
+  "wait_until_event": "networkidle",
+  "selectors": {
+    "product_container": ".product-item",
+    "title": ".title",
+    "price": ".price",
+    "badge": ".badge",
+    "sku_attribute": "data-id"
+  }
+}

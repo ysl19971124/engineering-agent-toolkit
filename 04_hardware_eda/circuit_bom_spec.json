@@ -1,0 +1,77 @@
+{
+  "project_name": "Active_Lowpass_Filter_SallenKey_2ndOrder",
+  "eda_format": "SPICE Netlist (compatible with KiCad 8.0 & ngspice 42+)",
+  "filter_topology": "Sallen-Key Unity-Gain Butterworth Low-Pass",
+  "calculated_specifications": {
+    "cutoff_frequency_hz": 1023.09,
+    "quality_factor_q": 0.707,
+    "damping_ratio_zeta": 0.707,
+    "dc_passband_gain_db": 0.0,
+    "roll_off_rate_db_per_decade": -40.0
+  },
+  "bill_of_materials": [
+    {
+      "designator": "R1",
+      "value": "10k",
+      "tolerance": "1%",
+      "package": "0805 SMD",
+      "manufacturer_part": "RC0805FR-0710KL",
+      "quantity": 1
+    },
+    {
+      "designator": "R2",
+      "value": "10k",
+      "tolerance": "1%",
+      "package": "0805 SMD",
+      "manufacturer_part": "RC0805FR-0710KL",
+      "quantity": 1
+    },
+    {
+      "designator": "C1",
+      "value": "22nF",
+      "tolerance": "5%",
+      "voltage_rating": "50V",
+      "dielectric": "X7R",
+      "package": "0805 SMD",
+      "quantity": 1
+    },
+    {
+      "designator": "C2",
+      "value": "11nF",
+      "tolerance": "5%",
+      "voltage_rating": "50V",
+      "dielectric": "C0G/NP0",
+      "package": "0805 SMD",
+      "quantity": 1
+    },
+    {
+      "designator": "U1",
+      "value": "OPA1612 / TLV9061",
+      "description": "Rail-to-Rail Low-Noise Precision Operational Amplifier",
+      "package": "SOIC-8",
+      "quantity": 1
+    }
+  ],
+  "netlist_nodes": [
+    {
+      "node": "in",
+      "description": "Signal Input Port"
+    },
+    {
+      "node": "out",
+      "description": "Filtered Output Port"
+    },
+    {
+      "node": "pos_rail",
+      "description": "+5V Power Supply Rail"
+    },
+    {
+      "node": "neg_rail",
+      "description": "-5V Power Supply Rail"
+    },
+    {
+      "node": "0",
+      "description": "System Ground (GND)"
+    }
+  ]
+}

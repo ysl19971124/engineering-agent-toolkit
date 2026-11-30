@@ -1,0 +1,35 @@
+{
+  "scraped_at": "2026-11-30T14:46:31.853226",
+  "total_records": 3,
+  "source_target": "sample_target_page.html",
+  "schema_version": "1.0.0",
+  "records": [
+    {
+      "sku": "SKU-JETSON-01",
+      "title": "NVIDIA Jetson Orin Nano Developer Kit",
+      "category": "Edge AI",
+      "badge": "40 TOPS",
+      "description": "Compact 8GB AI edge compute module for robotics and vision AI pipelines.",
+      "price_usd": 499.0,
+      "stock_status": "In Stock (38 units)"
+    },
+    {
+      "sku": "SKU-CORAL-02",
+      "title": "Google Coral USB Accelerator",
+      "category": "TPU Accelerator",
+      "badge": "Edge TPU",
+      "description": "4 TOPS ML inference coprocessor via USB 3.0 Type-C interface.",
+      "price_usd": 59.99,
+      "stock_status": "In Stock (112 units)"
+    },
+    {
+      "sku": "SKU-KICAD-MCU",
+      "title": "ESP32-S3 Dual-Core Xtensa AI DevBoard",
+      "category": "Embedded MCU",
+      "badge": "WiFi+BLE5",
+      "description": "High-performance MCU with vector instructions for tinyML voice processing.",
+      "price_usd": 12.5,
+      "stock_status": "In Stock (500+ units)"
+    }
+  ]
+}

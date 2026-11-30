@@ -1,0 +1,15 @@
+{
+  "strategy_name": "Dual_SMA_RSI_Momentum_v1",
+  "benchmark": "Buy_and_Hold",
+  "sample_period_days": 250,
+  "initial_capital_usd": 100000.0,
+  "final_capital_usd": 90224.66,
+  "total_strategy_return_pct": -9.78,
+  "total_benchmark_return_pct": 14.37,
+  "annualized_sharpe_ratio": -0.77,
+  "max_drawdown_pct": -14.69,
+  "win_rate_pct": 39.02,
+  "fast_sma_window": 20,
+  "slow_sma_window": 50,
+  "rsi_filter_threshold": 50.0
+}
